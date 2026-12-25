@@ -124,6 +124,6 @@ second-person-duel/
 
 项目中遵循 MIT 协议复用并二次开发了以下优秀开源项目的源码组件（完整原始许可证保存在 `src/vendor/`）：
 
-- **[nightglass-afterstrike](https://github.com/ngokevin/nightglass-afterstrike)**（MIT License, Copyright © 2026 Kevin Ngo）— 复用了其 WebGL/GLSL 刀光与受击特效模块（[NIGHTGLASS-LICENSE.txt](./src/vendor/NIGHTGLASS-LICENSE.txt)）。
+- **[nightglass-afterstrike](https://github.com/kevintngo/nightglass-afterstrike)**（MIT License, Copyright © 2026 Kevin Ngo）— 复用了其 WebGL/GLSL 刀光与受击特效模块（[NIGHTGLASS-LICENSE.txt](./src/vendor/NIGHTGLASS-LICENSE.txt)）。
 - **[long-wind](https://github.com/jbang2004/long-wind)**（MIT License, Copyright © 2026 jbang2004）— 仅复用了其 **MIT 协议的程序化源码层**（SDF 人体骨架、布料仿真 `ClothSim`、脚部 IK `FootPlanter` 与中华剑术动画片段），未包含其原仓库 `public/assets/models/` 中的任何非 MIT 第三方 `.glb` 模型（[LONGWIND-MIT-LICENSE.txt](./src/vendor/LONGWIND-MIT-LICENSE.txt)）。
 - 创意灵感源自 X 社区热议的「第二人称敌人视角动作游戏」构想。
