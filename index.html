@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <meta name="theme-color" content="#080a0f" />
+  <title>孽瞳 · 第二人称剑斗</title>
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="scene"></canvas>
+
+    <!-- Photorealistic First-Person Boss Foreground Arms & Weapons -->
+    <div id="boss-viewmodel" class="boss-vm vm-modao" aria-hidden="true">
+      <img id="vm-left" class="vm-arm vm-left" src="./art/boss1-left.webp" alt="" draggable="false" />
+      <img id="vm-right" class="vm-arm vm-right" src="./art/boss1-right.webp" alt="" draggable="false" />
+    </div>
+
+    <!-- Atmospheric vignettes & hit/parry screen flashes -->
+    <div id="fx-vignette"></div>
+    <div id="fx-flash"></div>
+    <div id="fx-blood"></div>
+
+    <!-- Perilous kanji warning ("危") -->
+    <div id="peril-warning" class="hidden" aria-hidden="true">
+      <span class="peril-char">危</span>
+      <span class="peril-sub">不可格挡 · 闪避！</span>
+    </div>
+
+    <!-- Parry / Counter callout -->
+    <div id="callout" class="hidden" aria-hidden="true"></div>
+
+    <!-- Boss POV subtitle / taunt ribbon -->
+    <div id="boss-whisper" class="hidden"></div>
+
+    <!-- Top-right utility buttons -->
+    <div id="top-tools">
+      <button id="btn-mode" class="tool-btn" title="切换方向映射模式">
+        <span class="dot"></span>
+        <span id="mode-label">真·第二人称</span>
+      </button>
+      <button id="btn-sound" class="tool-btn" title="开关音效" aria-pressed="true">🔊 音效</button>
+      <button id="btn-help" class="tool-btn" title="操作说明">？</button>
+    </div>
+
+    <!-- Combat HUD -->
+    <div id="hud" class="hidden">
+      <!-- Top center: Boss (THE EYES YOU LOOK THROUGH) -->
+      <div class="hud-boss">
+        <div class="hud-boss-meta">
+          <span class="hud-tag tag-boss">当前视角 · 敌尊</span>
+          <span id="boss-name" class="boss-title">边军铁煞 · 断岳</span>
+          <span id="stage-badge" class="stage-badge">第一幕 / 共四幕</span>
+        </div>
+        <div class="bar-wrap boss-hp-wrap">
+          <div id="boss-hp-lag" class="bar-lag"></div>
+          <div id="boss-hp" class="bar-fill boss-hp-fill"></div>
+        </div>
+        <div class="posture-row">
+          <span class="posture-label">架势槽（弹反打满破防处决）</span>
+          <div class="bar-wrap posture-wrap">
+            <div id="boss-posture" class="bar-fill posture-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom-left: YOU (THE HERO FACING THE CAMERA) -->
+      <div class="hud-hero">
+        <div class="hud-hero-meta">
+          <span class="hud-tag tag-hero">你的真身 · 明甲锦衣</span>
+          <span id="weapon-badge" class="weapon-badge">锦衣 · 绣春刀</span>
+          <span id="glitch-stat" class="glitch-stat">脑裂 0 次</span>
+        </div>
+        <div class="bar-wrap hero-hp-wrap">
+          <div id="hero-hp-lag" class="bar-lag"></div>
+          <div id="hero-hp" class="bar-fill hero-hp-fill"></div>
+        </div>
+        <div class="hero-sub-bars">
+          <div class="bar-wrap stamina-wrap">
+            <div id="hero-stamina" class="bar-fill stamina-fill"></div>
+          </div>
+          <span id="combo-hint" class="combo-hint">A/D 侧移 · W/S 进退 · J 出剑 · K 弹反 · L 闪避</span>
+        </div>
+      </div>
+
+      <!-- Floating tutorial tag pointing at Hero for first 4s -->
+      <div id="hero-marker" class="hidden">
+        <div class="marker-pill">▲ 这是你自己（按键操控他）</div>
+      </div>
+    </div>
+
+    <!-- Mobile / Touch controls (auto-shown on touch or narrow screens) -->
+    <div id="touch-controls" class="hidden">
+      <div class="touch-pad" id="touch-pad">
+        <button class="pad-btn pad-up" data-key="KeyW">进</button>
+        <button class="pad-btn pad-left" data-key="KeyA">左</button>
+        <button class="pad-btn pad-right" data-key="KeyD">右</button>
+        <button class="pad-btn pad-down" data-key="KeyS">退</button>
+      </div>
+      <div class="touch-actions">
+        <button class="act-btn act-parry" data-act="parry"><span>弹</span><small>格挡</small></button>
+        <button class="act-btn act-dash" data-act="dash"><span>闪</span><small>滑步</small></button>
+        <button class="act-btn act-attack" data-act="attack"><span>斩</span><small>出剑</small></button>
+      </div>
+    </div>
+
+    <!-- Title / Landing Poster Overlay -->
+    <div id="overlay-title" class="overlay title-overlay">
+      <div class="poster-card">
+        <div class="poster-kicker">SECOND-PERSON 3D WUXIA DUEL</div>
+        <h1 class="poster-title">孽 瞳</h1>
+        <div class="poster-rule"><i></i><span>第二人称剑斗</span><i></i></div>
+        <p class="poster-desc">
+          你附身在 <strong>Boss 的双眼</strong> 里，<br />
+          却操控着镜头正对面、<strong>随时要挨砍的自己</strong>。
+        </p>
+        <div class="poster-pills">
+          <span>⚔️ 按 A 往左，屏幕上他往右跑</span>
+          <span>🛡️ 山文甲 × 凤翅盔 × 绣春刀</span>
+          <span>🗡️ 四尊明煞 × 龙泉剑/苗刀/雁翎刀</span>
+        </div>
+        <div class="poster-cta">
+          <button id="btn-start" class="gilt-btn">入 阵 试 剑</button>
+        </div>
+        <div class="poster-keys">
+          <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动</span>
+          <span><kbd>J</kbd> / 左键 斩击</span>
+          <span><kbd>K</kbd> / 右键 / <kbd>Space</kbd> 弹反</span>
+          <span><kbd>L</kbd> / <kbd>Shift</kbd> 闪避</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Between-Stage Weapon Upgrade Overlay -->
+    <div id="overlay-upgrade" class="overlay hidden">
+      <div class="modal-panel upgrade-panel">
+        <div class="stamp-mini gold">斩 煞</div>
+        <h2 id="upgrade-title" class="modal-h2">第一幕破 · 择一神兵再战</h2>
+        <p id="upgrade-sub" class="modal-sub"></p>
+        <div id="upgrade-cards" class="upgrade-cards"></div>
+      </div>
+    </div>
+
+    <!-- Defeat / Victory Calligraphy Stamp Overlay -->
+    <div id="overlay-result" class="overlay hidden">
+      <div class="result-stage">
+        <div id="result-stamp" class="calligraphy-stamp">菜</div>
+        <p id="result-taunt" class="result-taunt"></p>
+        <div id="result-stats" class="result-stats"></div>
+        <div class="result-actions">
+          <button id="btn-retry" class="gilt-btn">再 战 此 幕</button>
+          <button id="btn-restart" class="ghost-btn">重 闯 四 幕</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Help Modal -->
+    <div id="overlay-help" class="overlay hidden">
+      <div class="modal-panel help-panel">
+        <h2 class="modal-h2">第二人称 · 为什么会大脑短路？</h2>
+        <div class="help-body">
+          <p><strong>1. 镜头不是你，镜头对面才是你：</strong>你正透过 Boss 的眼睛盯着自己。Boss 抬刀劈下来时，砍的是站在画面中间的明甲锦衣武士。</p>
+          <p><strong>2. 真·第二人称左右反转：</strong>默认状态下，按 <kbd>A</kbd> 是剑客向<strong>他自己的左侧</strong>移动——在 Boss 眼里，你会看到他往屏幕右边窜！（顶部可随时切回「屏幕方向」防晕）</p>
+          <p><strong>3. 破局秘诀：</strong>看清前景巨刃的起手！<strong>金光斩击</strong>按 <kbd>K</kbd> / 右键 / <kbd>Space</kbd> 精准弹反可震退 Boss 镜头并疯狂涨架势；<strong>红字「危」</strong>不可格挡，按 <kbd>L</kbd> / <kbd>Shift</kbd> 滑步躲开再反斩！</p>
+        </div>
+        <button id="btn-help-close" class="gilt-btn">明 白 了</button>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+{
+  "name": "second-person-duel",
+  "version": "1.0.0",
+  "description": "《孽瞳 · 第二人称剑斗》— 透过 Boss 双眼操控对面明甲锦衣武士的 3D 暗黑武侠第二人称格斗游戏（Three.js + 程序化大明山文甲/四款明制兵器 + GLSL 弹反特效 + Web Audio 合成音效）",
+  "license": "MIT",
+  "type": "module",
+  "homepage": "https://liuchang8877.github.io/second-person-duel/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/liuchang8877/second-person-duel.git"
+  },
+  "keywords": [
+    "second-person",
+    "threejs",
+    "wuxia",
+    "ming-dynasty",
+    "webgl",
+    "procedural-3d",
+    "browser-game",
+    "sekiro-parry"
+  ],
+  "scripts": {
+    "dev": "vite --port 4188 --host 127.0.0.1",
+    "build": "vite build",
+    "preview": "vite preview --port 4188 --host 127.0.0.1"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "vite": "^6.2.0"
+  }
+}
