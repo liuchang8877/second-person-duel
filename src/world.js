@@ -5,7 +5,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { createPlayer as createAfterstrike2 } from './vendor/afterstrike-ii.mjs';
 import { createPlayer as createAfterstrike3, soundBank as createAfterstrike3SoundBank } from './vendor/afterstrike-iii.mjs';
-import { MingHero3D } from './ming/MingHero3D.js';
+import { MingHero3D } from './ming/MingReliefHero3D.js';
 import {
   createStoneTextures,
   createFloorAlphaMap,
@@ -170,9 +170,9 @@ export class DuelWorld {
     moon.shadow.bias = -0.0005;
     this.scene.add(moon);
 
-    // Subtle camera-attached hero key light so the 3D Samurai's front crimson/gold lamellar armor reads crisply from every Boss orbit angle!
-    this.camHeroKey = new THREE.PointLight(0xffdfbf, 4.6, 11.5, 1.45);
-    this.camHeroKey.position.set(0.45, 0.55, -0.3);
+    // Subtle warm-neutral camera key light so Ming Mountain-Scale armor & face match the Boss gauntlet realism!
+    this.camHeroKey = new THREE.PointLight(0xffe8cf, 3.1, 12.5, 1.5);
+    this.camHeroKey.position.set(0.55, 0.65, -0.25);
     this.camera.add(this.camHeroKey);
 
     // Elevated warm amber courtyard lantern pools
@@ -189,8 +189,8 @@ export class DuelWorld {
       this.brazierLights.push({ light: pt, base: intensity, phase: idx * 1.7 });
     });
 
-    // Dynamic rim/edge kicker behind Hero
-    this.heroRimLight = new THREE.PointLight(0x7ae2f2, 3.2, 7.2, 1.5);
+    // Subtle cool moonlit edge kicker behind Hero (toned down to avoid neon cyan wash on dark iron)
+    this.heroRimLight = new THREE.PointLight(0x9ec8e8, 1.45, 6.8, 1.6);
     this.scene.add(this.heroRimLight);
   }
 
@@ -338,24 +338,18 @@ export class DuelWorld {
     this.heroShadow.position.y = 0.014;
     this.scene.add(this.heroShadow);
 
-    // Subtle crisp parry ward ring in front of Hero when actively parrying
+    // Disabled flat heroParryRing (Afterstrike sparks + blade keylight give pure photorealistic parry feedback without face overlap)
     this.heroParryRing = new THREE.Mesh(
       new THREE.RingGeometry(0.58, 0.63, 40),
-      new THREE.MeshBasicMaterial({
-        color: 0xffe89a,
-        transparent: true,
-        opacity: 0,
-        side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      })
+      new THREE.MeshBasicMaterial({ color: 0xffe89a, transparent: true, opacity: 0, depthWrite: false })
     );
+    this.heroParryRing.visible = false;
     this.scene.add(this.heroParryRing);
 
-    // Real 3D Ming Dynasty Mountain-Scale Armored Warrior (100% MIT procedural SDF + ClothSim + Chinese Martial Arts IK)
+    // Photorealistic Ming Dynasty Jinyiwei General (3D Depth-Relief Sculpted PBR Mesh + LangCore Physics3 FFD)
     this.hero3D = new MingHero3D(this.renderer);
     this.scene.add(this.hero3D.root);
-    this.heroReadyPromise = Promise.resolve(this.hero3D);
+    this.heroReadyPromise = this.hero3D.readyPromise;
   }
 
   setHeroWeaponStyle(upgrade) {
@@ -534,23 +528,9 @@ export class DuelWorld {
     this.spawnSparks(pos, colorHex, 28, 10.8);
   }
 
-  spawnSlashArc(origin, lookTarget, colorHex = 0x8ef7ff, tilt = 0.25) {
-    const geo = new THREE.RingGeometry(0.72, 1.04, 24, 1, -Math.PI * 0.42, Math.PI * 0.84);
-    const mat = new THREE.MeshBasicMaterial({
-      color: colorHex,
-      transparent: true,
-      opacity: 0.95,
-      side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    });
-    const arc = new THREE.Mesh(geo, mat);
-    arc.position.copy(origin);
-    arc.lookAt(lookTarget);
-    arc.rotateX(Math.PI / 2);
-    arc.rotateZ(tilt);
-    this.scene.add(arc);
-    this.slashArcs.push({ mesh: arc, life: 0.22, maxLife: 0.22 });
+  spawnSlashArc(origin, _lookTarget, colorHex = 0xffcf78) {
+    // Realistic directional steel sparks instead of flat geometric ring strips
+    this.spawnSparks(origin.clone().add(new THREE.Vector3(0, 0.12, 0.15)), colorHex, 14, 7.6);
   }
 
   // Translucent cyan Qinggong speed-ring & mist trail during 3D dash
@@ -619,10 +599,10 @@ export class DuelWorld {
     const toCam = this.camera.position.clone().sub(heroPos).setY(0).normalize();
     this.heroRimLight.position.set(heroPos.x - toCam.x * 1.35, 2.05, heroPos.z - toCam.z * 1.35);
 
-    this.heroParryRing.position.set(heroPos.x + toCam.x * 0.52, 1.12, heroPos.z + toCam.z * 0.52);
+    this.heroParryRing.position.set(heroPos.x + toCam.x * 0.78, 1.24, heroPos.z + toCam.z * 0.78);
     this.heroParryRing.lookAt(this.camera.position);
     this.heroParryRing.rotation.z += dt * 4;
-    const targetWard = heroParrying ? 0.55 : 0;
+    const targetWard = heroParrying ? 0.26 : 0;
     this.heroParryRing.material.opacity += (targetWard - this.heroParryRing.material.opacity) * Math.min(1, dt * 18);
 
     const rp = this.rainLines.geometry.attributes.position;
