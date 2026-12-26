@@ -354,11 +354,8 @@ export class DuelWorld {
 
   setHeroWeaponStyle(upgrade) {
     this.hero3D.setWeaponUpgrade(upgrade);
-    if (!upgrade) {
-      this.heroRimLight.color.setHex(0x7ae2f2);
-      return;
-    }
-    this.heroRimLight.color.setHex(upgrade.bladeColor);
+    // Keep hero rim light cool moonlit silver-blue so realistic dark-iron armor & skin NEVER get neon-tinted!
+    this.heroRimLight.color.setHex(0x9ec8e8);
   }
 
   _buildParryFlare() {
@@ -533,13 +530,13 @@ export class DuelWorld {
     this.spawnSparks(origin.clone().add(new THREE.Vector3(0, 0.12, 0.15)), colorHex, 14, 7.6);
   }
 
-  // Translucent cyan Qinggong speed-ring & mist trail during 3D dash
+  // Subtle moonlit Qinggong mist trail during 3D dash
   spawnDashTrail(heroPos) {
     const mat = new THREE.SpriteMaterial({
       map: this.glowTex,
-      color: 0x5cf0dc,
+      color: 0x9ec8e8,
       transparent: true,
-      opacity: 0.55,
+      opacity: 0.26,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });

@@ -132,11 +132,21 @@ class SecondPersonDuelGame {
       });
     }
 
-    // Expose hook for automated visual verification
+    // Expose hook for automated visual verification & deterministic 30fps cinema capture
+    this.captureMode = false;
     window.__GAME__ = this;
 
     this._lastTime = performance.now();
     requestAnimationFrame((now) => this._loop(now));
+  }
+
+  setCaptureMode(enabled) {
+    this.captureMode = Boolean(enabled);
+    if (!enabled) this._lastTime = performance.now();
+  }
+
+  stepFixed(dt = 1 / 30) {
+    this._tick(dt);
   }
 
   _initAudioAll() {
@@ -451,13 +461,20 @@ class SecondPersonDuelGame {
   }
 
   _loop(now) {
+    if (this.captureMode) {
+      requestAnimationFrame((n) => this._loop(n));
+      return;
+    }
     const rawDt = Math.min(0.05, (now - this._lastTime) / 1000);
     this._lastTime = now;
+    this._tick(rawDt);
+    requestAnimationFrame((n) => this._loop(n));
+  }
 
+  _tick(rawDt) {
     if (this.hitstop > 0) {
       this.hitstop -= rawDt;
       this.world.render();
-      requestAnimationFrame((n) => this._loop(n));
       return;
     }
 
@@ -481,8 +498,6 @@ class SecondPersonDuelGame {
     this._updateCamera(dt);
     this.world.updateEnvironment(dt, this.clockT, this.hero.pos, this.hero.action === 'parry' && this.hero.parryElapsed < 0.3);
     this.world.render();
-
-    requestAnimationFrame((n) => this._loop(n));
   }
 
   _updateHero(dt) {
@@ -995,6 +1010,7 @@ class SecondPersonDuelGame {
       pos: h.pos,
       facingYaw: h.facingYaw,
       bossPos: this.boss.pos,
+      lockFacingYaw: typeof h.lockFacingYaw === 'number' ? h.lockFacingYaw : undefined,
       action: h.action,
       comboStep: h.comboStep,
       speed,
@@ -1130,14 +1146,15 @@ class SecondPersonDuelGame {
     const b = this.boss;
     const h = this.hero;
 
-    this.camShake = Math.max(0, this.camShake - dt * 1.45);
+    this.camShake = Math.max(0, this.camShake - dt * 1.85);
     this.camRecoilPitch *= Math.pow(0.02, dt);
     this.camRecoilYaw *= Math.pow(0.02, dt);
 
-    const shakeX = (Math.random() - 0.5) * this.camShake * 0.34;
-    const shakeY = (Math.random() - 0.5) * this.camShake * 0.34;
+    // Smooth damped impact jolt (zero high-frequency white-noise jitter!) + rock-steady Steadicam breathing
+    const shakeX = Math.sin(this.clockT * 42) * this.camShake * 0.16;
+    const shakeY = Math.cos(this.clockT * 34) * this.camShake * 0.13;
 
-    const bob = Math.sin(this.clockT * 2.5) * 0.032;
+    const bob = Math.sin(this.clockT * 2.1) * 0.006;
     const camY = (b.cfg.eyeHeight - 0.06) + bob + shakeY;
 
     this.world.camera.position.set(b.pos.x + shakeX, camY, b.pos.z);
