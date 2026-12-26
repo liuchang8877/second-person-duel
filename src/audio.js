@@ -99,6 +99,12 @@ export class SoundEngine {
     osc.stop(now + duration + 0.03);
   }
 
+  // Grounded wet-stone armored boot footstep tap
+  playFootstep(isLeft = true) {
+    this._playNoise(0.055, isLeft ? 1150 : 1320, 340, 1.4, 0.085);
+    this._playTone(isLeft ? 105 : 118, 48, 0.055, 'triangle', 0.055);
+  }
+
   // Hero sword slash whoosh
   playSlash(heavy = false) {
     this._playNoise(heavy ? 0.24 : 0.16, heavy ? 900 : 1900, heavy ? 220 : 480, 1.8, heavy ? 0.26 : 0.18);

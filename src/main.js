@@ -1017,6 +1017,10 @@ class SecondPersonDuelGame {
       localDirX: speed > 0.2 || h.action === 'dash' ? localX / mLen : 0,
       localDirZ: speed > 0.2 || h.action === 'dash' ? localZ / mLen : 1,
       justStartedAction: h.justStartedAction,
+      onFootstep: (footPos, isLeft) => {
+        this.world.spawnFootstepRipple(footPos);
+        this.audio.playFootstep(isLeft);
+      },
     });
     h.justStartedAction = false;
   }

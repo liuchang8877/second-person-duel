@@ -1,8 +1,31 @@
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+
+const NaNSanitizeShader = {
+  uniforms: { tDiffuse: { value: null } },
+  vertexShader: `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: `
+    uniform sampler2D tDiffuse;
+    varying vec2 vUv;
+    float safeCh(float x) {
+      return (x >= 0.0 && x < 65000.0) ? min(x, 12.0) : 0.0;
+    }
+    void main() {
+      vec4 c = texture2D(tDiffuse, vUv);
+      gl_FragColor = vec4(safeCh(c.r), safeCh(c.g), safeCh(c.b), (c.a >= 0.0 && c.a <= 1.0) ? c.a : 1.0);
+    }
+  `,
+};
 import { createPlayer as createAfterstrike2 } from './vendor/afterstrike-ii.mjs';
 import { createPlayer as createAfterstrike3, soundBank as createAfterstrike3SoundBank } from './vendor/afterstrike-iii.mjs';
 import { MingHero3D } from './ming/MingReliefHero3D.js';
@@ -26,7 +49,12 @@ const AS2_HIT_TIMES = {
 export class DuelWorld {
   constructor(canvas) {
     this.canvas = canvas;
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      preserveDrawingBuffer: true,
+      powerPreference: 'high-performance',
+    });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.shadowMap.enabled = true;
@@ -44,9 +72,10 @@ export class DuelWorld {
     // Build custom moonlit-courtyard PMREM IBL environment so real 3D PBR metallic armor & steel katana gleam authentically!
     this._buildIBL();
 
-    // HDR selective Bloom at half-resolution (4x faster fill rate on mobile/laptop with identical soft glow)
+    // HDR selective Bloom at half-resolution with NaN/Inf sanitizer (prevents grazing-angle PBR NaN from blacking out bloom!)
     this.composer = new EffectComposer(this.renderer);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
+    this.composer.addPass(new ShaderPass(NaNSanitizeShader));
     this.bloomPass = new UnrealBloomPass(
       new THREE.Vector2(Math.max(1, Math.floor(window.innerWidth * 0.5)), Math.max(1, Math.floor(window.innerHeight * 0.5))),
       0.34,
@@ -65,6 +94,7 @@ export class DuelWorld {
     this.slashArcs = [];
     this.projectiles = [];
     this.afterimages = [];
+    this.ripples = [];
     this.mistWisps = [];
     this.brazierLights = [];
     this.parryFlare = null;
@@ -530,6 +560,25 @@ export class DuelWorld {
     this.spawnSparks(origin.clone().add(new THREE.Vector3(0, 0.12, 0.15)), colorHex, 14, 7.6);
   }
 
+  // Delicate photorealistic expanding rainwater puddle ripple + fine droplets under every walking footstep!
+  spawnFootstepRipple(pos) {
+    const mat = new THREE.MeshBasicMaterial({
+      color: 0xc6ddf2,
+      transparent: true,
+      opacity: 0.28,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.10, 0.122, 32), mat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(pos.x, 0.018, pos.z);
+    this.scene.add(ring);
+    this.ripples.push({ mesh: ring, mat, life: 0.38, maxLife: 0.38 });
+
+    // Subtle rain-puddle water droplets kicking up off the wet stone
+    this.spawnSparks(new THREE.Vector3(pos.x, 0.06, pos.z), 0xc4ddf4, 4, 2.2);
+  }
+
   // Subtle moonlit Qinggong mist trail during 3D dash
   spawnDashTrail(heroPos) {
     const mat = new THREE.SpriteMaterial({
@@ -661,6 +710,21 @@ export class DuelWorld {
         continue;
       }
       a.mat.opacity = (a.life / a.maxLife) * 0.5;
+    }
+
+    for (let i = this.ripples.length - 1; i >= 0; i--) {
+      const r = this.ripples[i];
+      r.life -= dt;
+      if (r.life <= 0) {
+        this.scene.remove(r.mesh);
+        r.mesh.geometry.dispose();
+        r.mat.dispose();
+        this.ripples.splice(i, 1);
+        continue;
+      }
+      const p = 1 - r.life / r.maxLife;
+      r.mesh.scale.setScalar(1 + p * 2.8);
+      r.mat.opacity = (1 - p) * 0.28;
     }
 
     if (this.parryFlareLife > 0) {

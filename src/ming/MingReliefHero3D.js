@@ -19,7 +19,7 @@ import {
 } from './physics3.js';
 import { MingWeapon3D } from './MingWeapon3D.js';
 
-const POSES = ['idle', 'attack', 'parry', 'dash'];
+const POSES = ['idle', 'walk1', 'walk2', 'walk3', 'walk4', 'attack', 'parry', 'dash'];
 const SEG_X = 64;
 const SEG_Y = 84;
 const COLS = SEG_X + 1;
@@ -37,11 +37,40 @@ function pxToLocal(px, py, offsetX, z) {
   return { x, y, z };
 }
 
+const WALK_CYCLE = ['walk1', 'walk2', 'walk3', 'walk4'];
+const WALK_STEP_DIST = 0.30; // 1.20m per full 4-frame left/right stride cycle -> zero foot-sliding!
+
 const POSE_RIG = {
   idle: {
     offsetX: -((438 - 384) / 768) * PLANE_W,
     handPx: [274, 566, 0.21],
     capeY: 1.43,
+  },
+  walk1: {
+    offsetX: -((370 - 384) / 768) * PLANE_W,
+    handPx: [206, 574, 0.21],
+    liftY: 0.0,
+    footSide: 1, // Left boot contact (viewer right)
+    capeY: 1.43,
+  },
+  walk2: {
+    offsetX: -((370 - 384) / 768) * PLANE_W,
+    handPx: [206, 574, 0.21],
+    liftY: 0.022, // Authentic human gait passing peak (right knee lifted!)
+    capeY: 1.45,
+  },
+  walk3: {
+    offsetX: -((370 - 384) / 768) * PLANE_W,
+    handPx: [206, 574, 0.21],
+    liftY: 0.0,
+    footSide: -1, // Right boot contact (viewer left)
+    capeY: 1.43,
+  },
+  walk4: {
+    offsetX: -((370 - 384) / 768) * PLANE_W,
+    handPx: [206, 574, 0.21],
+    liftY: 0.022, // Authentic human gait passing peak (left knee lifted!)
+    capeY: 1.45,
   },
   attack: {
     offsetX: -((405 - 384) / 768) * PLANE_W,
@@ -51,7 +80,6 @@ const POSE_RIG = {
   parry: {
     offsetX: 0.0,
     handPx: [274, 405, 0.23],
-    // Bracing left palm at (414, 315) pushed forward to z=0.33 so blade aligns pixel-perfect across BOTH hands!
     parryAimPx: [414, 315, 0.34],
     capeY: 1.43,
   },
@@ -186,6 +214,9 @@ export class MingHero3D {
     this.poses = {};
     this.activePose = 'idle';
     this.dashMirrorSign = 1;
+    this.walkDist = 0;
+    this.lastWalkFrame = -1;
+    this.walkStopGrace = 0;
 
     this.hurtFlash = 0;
     this.attackPunch = 0;
@@ -435,10 +466,47 @@ export class MingHero3D {
     this.hurtFlash = 1.0;
   }
 
-  _pickPose(state) {
-    if (state.action === 'attack') return 'attack';
-    if (state.action === 'parry') return 'parry';
-    if (state.action === 'dash') return 'dash';
+  _pickPose(state, dts, stepSpeed) {
+    if (state.action === 'attack') {
+      this.lastWalkFrame = -1;
+      return 'attack';
+    }
+    if (state.action === 'parry') {
+      this.lastWalkFrame = -1;
+      return 'parry';
+    }
+    if (state.action === 'dash') {
+      this.lastWalkFrame = -1;
+      return 'dash';
+    }
+    // Distance-driven HD-2D walk cycle: advances strictly by real ground meters traveled!
+    if (stepSpeed > 0.28) {
+      this.walkStopGrace = 0.08;
+      this.walkDist += stepSpeed * dts;
+      const frameIdx = Math.floor(this.walkDist / WALK_STEP_DIST) % WALK_CYCLE.length;
+      if (frameIdx !== this.lastWalkFrame) {
+        this.lastWalkFrame = frameIdx;
+        // Fire grounded wet-cobblestone footstep ripple + audio on Contact frames (0 = Left boot, 2 = Right boot)!
+        if ((frameIdx === 0 || frameIdx === 2) && typeof state.onFootstep === 'function') {
+          const isLeft = frameIdx === 0;
+          const sideSign = isLeft ? 1 : -1;
+          const cosY = Math.cos(this.smoothYaw);
+          const sinY = Math.sin(this.smoothYaw);
+          const footPos = new THREE.Vector3(
+            state.pos.x + cosY * sideSign * 0.16,
+            0.02,
+            state.pos.z - sinY * sideSign * 0.16
+          );
+          state.onFootstep(footPos, isLeft);
+        }
+      }
+      return WALK_CYCLE[frameIdx];
+    }
+    if (this.walkStopGrace > 0) {
+      this.walkStopGrace -= dts;
+      if (this.lastWalkFrame >= 0) return WALK_CYCLE[this.lastWalkFrame];
+    }
+    this.lastWalkFrame = -1;
     return 'idle';
   }
 
@@ -523,7 +591,8 @@ export class MingHero3D {
     }
     this.pivot.rotation.y = this.smoothYaw;
 
-    const nextPose = this._pickPose(state);
+    const actualSpeed = Math.max(state.speed || 0, Math.hypot(vx, vz));
+    const nextPose = this._pickPose(state, dts, actualSpeed);
     if (nextPose !== this.activePose) {
       this.activePose = nextPose;
       if (nextPose === 'attack') {
@@ -553,9 +622,9 @@ export class MingHero3D {
     const localVelZ = vx * sinY + vz * cosY;
     const filteredVelX = this.bodyImpulseFilter.filter(localVelX, dts);
 
-    // ZERO-WOBBLE RIGID ARMOR: zero lateral shear anywhere on helmet, torso, or boots!
-    const runAmp = state.speed > 0.35 && state.action === 'idle' ? Math.min(1, state.speed / 4.2) : 0;
-    const strideBob = Math.abs(Math.sin(t * 10.2)) * 0.020 * runAmp;
+    // ZERO-WOBBLE RIGID ARMOR + authentic gait peak lift on Passing walk frames (walk2/walk4)!
+    const activeRig = POSE_RIG[this.activePose] || POSE_RIG.idle;
+    const gaitLift = activeRig.liftY || 0;
     const breath = Math.sin(t * 2.1) * 0.004;
     const lungeZ = this.attackPunch * 0.14 - this.parryBrace * 0.04 - this.hurtFlash * 0.09;
     this.smoothLeanZ += (lungeZ - this.smoothLeanZ) * Math.min(1, dts * 12);
@@ -568,11 +637,11 @@ export class MingHero3D {
     this.dxGrid[4] = hemFlutter;
     this.dxGrid[7] = hemFlutter;
     for (let c = 0; c < 4; c++) {
-      this.dyGrid[4 + c] = strideBob * 0.32;
+      this.dyGrid[4 + c] = gaitLift * 0.45;
       this.dzGrid[4 + c] = this.smoothLeanZ * 0.30;
-      this.dyGrid[8 + c] = breath + strideBob * 0.65;
+      this.dyGrid[8 + c] = breath + gaitLift;
       this.dzGrid[8 + c] = this.smoothLeanZ * 0.82;
-      this.dyGrid[12 + c] = breath * 0.75 + strideBob * 0.70 - this.hurtFlash * 0.03;
+      this.dyGrid[12 + c] = breath * 0.75 + gaitLift - this.hurtFlash * 0.03;
       this.dzGrid[12 + c] = this.smoothLeanZ * 0.88 - this.hurtFlash * 0.05;
     }
 
@@ -612,7 +681,11 @@ export class MingHero3D {
       );
       attr.needsUpdate = true;
 
-      this.weapon3D.update(dts, t, name, p.socket, p.parryAimPos, isMirror, filteredVelX);
+      // Pass weapon socket lifted cleanly by gait peak so 3D blade stays welded to brass guard while stepping!
+      const walkSocket = gaitLift > 0
+        ? { x: p.socket.x, y: p.socket.y + gaitLift, z: p.socket.z }
+        : p.socket;
+      this.weapon3D.update(dts, t, name.startsWith('walk') ? 'idle' : name, walkSocket, p.parryAimPos, isMirror, filteredVelX);
     }
 
     this._update3DCape(dts, t, filteredVelX, localVelZ, this.activePose === 'dash');

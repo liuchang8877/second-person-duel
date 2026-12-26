@@ -83,8 +83,8 @@ function buildBladeGeometry({
     }
     const pointT = t > 0.86 ? (t - 0.86) / 0.14 : 0;
     const tipScale = 1.0 - pointT * pointT;
-    const curW = Math.max(0.001, w * tipScale);
-    const curZ = Math.max(0.0008, spineThick * (1.0 - t * 0.52) * tipScale);
+    const curW = Math.max(0.0035, w * tipScale);
+    const curZ = Math.max(0.0022, spineThick * (1.0 - t * 0.52) * tipScale);
 
     const pts = doubleEdge
       ? [
