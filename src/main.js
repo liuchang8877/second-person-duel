@@ -989,10 +989,11 @@ class SecondPersonDuelGame {
     let targetYaw = h.rotY;
     if (h.action === 'dash' && h.dashDir.lengthSq() > 0.01) {
       targetYaw = Math.atan2(h.dashDir.x, h.dashDir.z);
-    } else if (h.action === 'idle' && speed > 0.45) {
+    } else if (h.action === 'idle' && speed > 0.35) {
+      // True 360° 3D warrior turns naturally along travel direction so Walk/Jog legs stride cleanly forward!
       const moveYaw = Math.atan2(h.vel.x, h.vel.z);
       const diff = THREE.MathUtils.euclideanModulo(moveYaw - h.rotY + Math.PI, Math.PI * 2) - Math.PI;
-      targetYaw = h.rotY + diff * 0.48;
+      targetYaw = h.rotY + diff * 0.88;
     }
 
     const yawDelta = THREE.MathUtils.euclideanModulo(targetYaw - h.facingYaw + Math.PI, Math.PI * 2) - Math.PI;

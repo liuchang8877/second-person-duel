@@ -460,6 +460,26 @@ export class MingWeapon3D {
     this.slashCombo = comboStep % 2;
   }
 
+  /**
+   * Lightweight update when weapon is welded directly onto a real 3D skeleton DEF-hand.R bone:
+   * keeps blade rigidly in hand grip while driving the Physics3 crimson silk tassel & subtle elemental shimmer!
+   */
+  updateBoneAttached(dt, t, velX = 0, isAttacking = false) {
+    this.weaponPivot.position.set(0, 0, 0);
+    this.weaponPivot.rotation.set(0, 0, 0);
+    if (this.ribbonMesh) this.ribbonMesh.visible = false;
+
+    const wind = Math.sin(t * 2.6) * 0.16;
+    const tOut = this.tasselChain.step(dt, wind - velX * 0.14, -velX * 0.75 + (isAttacking ? 3.2 : 0));
+    this.tasselGroup.rotation.z = tOut[0] * 0.50;
+    this.tasselGroup.rotation.x = Math.abs(tOut[0]) * 0.22 + 0.16;
+    this.tasselPivot2.rotation.z = tOut[1] * 0.60;
+
+    if (this.upgrade) {
+      this.edgeAuraMat.opacity = 0.10 + Math.sin(t * 5.2) * 0.03 + (isAttacking ? 0.12 : 0);
+    }
+  }
+
   update(dt, t, poseName, poseSocket, parryAimPos, isMirrored, velX) {
     const activeModel = this.models[this.currentType];
     const tipY = activeModel?.userData?.tipY || 1.08;

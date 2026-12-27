@@ -28,7 +28,7 @@ const NaNSanitizeShader = {
 };
 import { createPlayer as createAfterstrike2 } from './vendor/afterstrike-ii.mjs';
 import { createPlayer as createAfterstrike3, soundBank as createAfterstrike3SoundBank } from './vendor/afterstrike-iii.mjs';
-import { MingHero3D } from './ming/MingReliefHero3D.js';
+import { MingHero3D } from './ming/MingSkinnedHero3D.js';
 import {
   createStoneTextures,
   createFloorAlphaMap,

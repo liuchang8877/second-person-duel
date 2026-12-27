@@ -23,27 +23,27 @@
 
 ---
 
-## 实机截图（v5 写实 3D 深度浮雕明甲 + Physics3）
+## 实机截图（v8 真 360° 3D 骨骼明甲将军 + 独立锻造兵器）
 
 | 锦衣卫 · 绣春刀破阵斜斩 | 第二幕 · 镇关总兵巨盾与铁壁弹反 |
 | :---: | :---: |
 | ![绣春刀斜斩](./docs/screenshots/01-xiuchun-slash.jpg) | ![铁壁弹反](./docs/screenshots/02-longquan-parry.jpg) |
 
-| 第三幕 · 绕圈危斩与 3/4 侧身滑步 | 手机竖屏触控实机 |
+| 第三幕 · 绕圈危斩与 3D 奔袭翻滚 | 手机竖屏触控实机 |
 | :---: | :---: |
-| ![侧身滑步](./docs/screenshots/03-miaodao-duel.jpg) | ![手机竖屏](./docs/screenshots/04-mobile-portrait.jpg) |
+| ![绕圈危斩](./docs/screenshots/03-miaodao-duel.jpg) | ![手机竖屏](./docs/screenshots/04-mobile-portrait.jpg) |
 
 ---
 
 ## 核心特性
 
-- **电影级明甲 × 3D 深度浮雕 PBR 网格（告别扁平纸片与塑料代码偶）**
-  - 放弃传统几十 MB 外部重模型与简陋程序化积木体，全套 4 姿态 16 张 PBR 资产合计仅 **952 KB**；
-  - 基于本地 Apple M4 运行 **`Depth-Anything-V2`** 生成解剖级 3D 深度高度图（配 16px 轮廓外扩防刀刃拉丝），在 `64×84` 细分 3D 立体浮雕网格上实现真实凹凸视差与湿石地面投射阴影；
-  - 融合「宏观形体 + 微观甲片」双尺度切线空间法线贴图与材质分区分层粗糙度/金属度贴图（暗锻山文甲、鎏金团龙护心镜、玉带与凤翅兜鍪实时响应月光、摇曳宫灯与金铁弹反火花，人脸与猩红飞鱼服保持自然哑光）。
-- **移植 `LangCore Physics3` 耦合阻尼摆链 + 4×4 三次贝塞尔 FFD 实时形变**
-  - 60fps 驱动头顶朱红盔缨与飞鱼曳撒衣摆随风与移动惯性自然滞后摆动；
-  - 严格执行底行脚底坐标锁死（`v = 0` 贴地锚定），杜绝滑冰浮空。
+- **真 360° 3D 骨骼明甲将军（`1.80 MB` 离线 `.glb`，告别纸片与滑步）**
+  - 由开源 **`Tencent/Hunyuan3D-2`**（图像转 3D 几何 + 多视角 PBR 纹理烘焙）配合无头 **Blender 4.2** 自动 A-pose → T-pose 对齐与 53 关节热扩散绑骨生成，体积压至 **1.80 MB**，零外部 CDN 依赖；
+  - 内置 11 段开源 **CC0 1.0** 60fps 真实人形骨骼动画（`Idle_Loop`、`Sword_Idle`、`Walk_Loop`、`Jog_Fwd_Loop`、`Sprint_Loop`、`Sword_Attack`、`Roll`、`Jump_Start`、`Hit_Chest`、`Hit_Head`、`Death01`），基于 Three.js `AnimationMixer` 按实测位移速度自然跨步转体，并根据左右脚 3D 骨骼离地高度触发湿石板雨洼涟漪与脚步音效。
+- **右手骨骼焊死独立 3D 明代神兵 + 物理猩红战袍**
+  - 四柄可切换独立 3D 锻造兵器（**绣春刀** / **龙泉青霜剑** / **赤霄长苗刀** / **雁翎流云刀**）直接挂载于 `DEF-hand.R` 右手掌心骨骼，挥斩时实时沿真实三维刀锋轨迹生成 28 段 `CatmullRomCurve3` 弯月剑弧；
+  - 脊柱骨骼 `DEF-spine.003` 挂载独立 3D 猩红披风，结合移植自 `LangCore Physics3` 的 `MultiPendulumChain` 耦合阻尼摆链，60fps 模拟重力下垂与挥刀甩动，配刀穗物理摆动；
+  - 在 `RenderPass` 与 `UnrealBloomPass` 之间加入 GLSL `NaN/Inf` 净化通道，彻底消除掠射高光下的 HDR 泛光闪烁黑屏。
 - **四尊明煞 Boss × 只狼式弹反/架势/处决 × 三系附魔神兵**
   - 第一幕 **边军铁煞 · 断岳**（重斩马刀 · 破阵入门）
   - 第二幕 **镇关总兵 · 玄甲**（左饕餮玄铁盾挡视野 · 右方天画戟突刺，需分清左右绕盾）
@@ -88,18 +88,20 @@ npm run dev
 ```text
 second-person-duel/
 ├── index.html                   # 战斗 HUD、第一人称 Boss 前景层与移动端控件
-├── public/art/
-│   ├── courtyard-backdrop.webp  # 雨夜古院 360° 全景背景与四幕 Boss 前景兵器 WebP
-│   └── ming/                    # 952 KB 四姿态 PBR 3D 深度浮雕资产（albedo/depth/normal/orm）
+├── public/
+│   ├── art/                     # 雨夜古院 360° 全景背景与四幕 Boss 前景兵器 WebP
+│   └── models/
+│       └── ming_jinyiwei_rigged.glb  # 1.80 MB 真 360° 53 骨骼 11 动画明甲将军 GLB
 ├── src/
-│   ├── main.js                  # 第二人称镜头、镜像输入映射、Boss 状态机与战斗主循环
+│   ├── main.js                  # 第二人称镜头、镜像输入映射、3D 转向奔跑与 Boss 状态机
 │   ├── bosses.js                # 四幕明煞 Boss 配置、神兵附魔卡与毒舌嘲讽词库
-│   ├── world.js                 # Three.js 场景、雨雪氛围、宫灯与 GLSL 弹反/刀光特效
+│   ├── world.js                 # Three.js 场景、雨洼足迹涟漪、宫灯与 GLSL NaN 净化/泛光
 │   ├── audio.js                 # Web Audio 合成金铁交鸣、雨声、受击与破防音效
 │   ├── textures.js              # 湿石板地面程序化 PBR 贴图
 │   ├── ming/
-│   │   ├── MingReliefHero3D.js  # 64×84 深度浮雕 3D 网格、动态 PBR 重打光与四姿态过渡
-│   │   └── physics3.js          # LangCore Physics3 耦合摆链、OneEuro 滤波与 4×4 贝塞尔 FFD
+│   │   ├── MingSkinnedHero3D.js # GLTFLoader + AnimationMixer 53 骨骼动画、披风与足迹检测
+│   │   ├── MingWeapon3D.js      # 四柄独立 3D 锻造明代兵器、骨骼挂载与 CatmullRom 剑弧
+│   │   └── physics3.js          # LangCore Physics3 耦合阻尼摆链（披风与刀穗物理）
 │   └── vendor/                  # 第三方 MIT 依赖源码与原始许可文件
 └── .github/workflows/deploy-pages.yml
 ```
@@ -108,9 +110,10 @@ second-person-duel/
 
 ## 开源致谢与许可声明
 
-本项目主体代码基于 [MIT License](./LICENSE) 开源。
+本项目主体代码基于 [MIT License](./LICENSE) 开源；其中 3D 角色模型与骨骼动画资产遵循各自上游开源/社区许可：
 
+- **[Tencent/Hunyuan3D-2](https://github.com/Tencent-Hunyuan/Hunyuan3D-2)**（Tencent Hunyuan 3D 2.0 Community License）— 用于离线生成 360° 明甲锦衣卫将军三维网格与多视角 PBR 贴图（`public/models/ming_jinyiwei_rigged.glb`）。
+- **[Quaternius Universal Animation Library / J-Ponzo gltf-universal-animation-library](https://github.com/J-Ponzo/gltf-universal-animation-library)**（CC0 1.0 Public Domain）— 提供 11 段 60fps 开源人形骨骼动作数据。
 - **[nightglass-afterstrike](https://github.com/kevintngo/nightglass-afterstrike)**（MIT License, Copyright © 2026 Kevin Ngo）— 复用了其 WebGL/GLSL 刀光与受击特效模块（[NIGHTGLASS-LICENSE.txt](./src/vendor/NIGHTGLASS-LICENSE.txt)）。
-- **[langcore-live2d-studio](https://github.com/Misakago/langcore-live2d-studio)** — `src/ming/physics3.js` 借鉴并移植了其 `MultiPendulumChain` 耦合阻尼摆链、`OneEuroFilter` 与 4×4 三次贝塞尔 FFD 物理形变思路。
-- **[Depth-Anything-V2](https://github.com/DepthAnything/Depth-Anything-V2)**（Apache 2.0）— 用于离线预处理生成 3D 深度浮雕高度图。
+- **[langcore-live2d-studio](https://github.com/Misakago/langcore-live2d-studio)** — `src/ming/physics3.js` 借鉴并移植了其 `MultiPendulumChain` 耦合阻尼摆链物理思路。
 - 创意灵感源自 X 社区热议的「第二人称敌人视角动作游戏」构想。
