@@ -128,6 +128,77 @@ function buildBladeGeometry({
   return geo;
 }
 
+function createWovenGripTexture() {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#3b1012';
+  ctx.fillRect(0, 0, 128, 256);
+
+  // Diagonal criss-cross Ming silk tsuka-ito diamond cord wrapping
+  ctx.lineWidth = 10;
+  for (let y = -128; y < 384; y += 22) {
+    ctx.strokeStyle = '#681c20';
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(128, y + 64);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#561519';
+    ctx.beginPath();
+    ctx.moveTo(128, y);
+    ctx.lineTo(0, y + 64);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(20, 6, 8, 0.55)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(0, y + 6);
+    ctx.lineTo(128, y + 70);
+    ctx.stroke();
+    ctx.lineWidth = 10;
+  }
+  const map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = THREE.RepeatWrapping;
+  map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(2, 3);
+  return map;
+}
+
+function createWeatheredMetalTextures() {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#c8c4be';
+  ctx.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 650; i++) {
+    const x = (i * 37) % 128;
+    const y = (i * 67) % 128;
+    const w = 1 + (i % 4);
+    const h = 1 + ((i * 3) % 5);
+    ctx.fillStyle = i % 3 === 0 ? 'rgba(255,250,240,0.14)' : 'rgba(22,18,16,0.18)';
+    ctx.fillRect(x, y, w, h);
+  }
+  for (let i = 0; i < 42; i++) {
+    const x = (i * 29) % 128;
+    const y = (i * 53) % 128;
+    ctx.strokeStyle = i % 2 === 0 ? 'rgba(255,255,255,0.12)' : 'rgba(12,10,8,0.22)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + ((i % 7) - 3) * 5, y + ((i % 5) - 2) * 5);
+    ctx.stroke();
+  }
+  const map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = THREE.RepeatWrapping;
+  map.wrapT = THREE.RepeatWrapping;
+  return map;
+}
+
 const UP_Y = new THREE.Vector3(0, 1, 0);
 
 export class MingWeapon3D {
@@ -149,20 +220,31 @@ export class MingWeapon3D {
       emissive: new THREE.Color(0x161c24),
       emissiveIntensity: 0.16,
     });
+    const metalGrain = createWeatheredMetalTextures();
     this.brassMat = new THREE.MeshStandardMaterial({
-      color: 0xa68346,
-      metalness: 0.82,
-      roughness: 0.36,
+      map: metalGrain,
+      bumpMap: metalGrain,
+      bumpScale: 0.006,
+      color: 0xb08b4c,
+      metalness: 0.80,
+      roughness: 0.38,
     });
     this.darkIronMat = new THREE.MeshStandardMaterial({
-      color: 0x383c42,
-      metalness: 0.78,
-      roughness: 0.44,
+      map: metalGrain,
+      bumpMap: metalGrain,
+      bumpScale: 0.008,
+      color: 0x3b3532,
+      metalness: 0.72,
+      roughness: 0.48,
     });
+    const gripMap = createWovenGripTexture();
     this.gripMat = new THREE.MeshStandardMaterial({
-      color: 0x4f1818,
+      map: gripMap,
+      bumpMap: gripMap,
+      bumpScale: 0.008,
+      color: 0xffffff,
       metalness: 0.08,
-      roughness: 0.82,
+      roughness: 0.84,
     });
     this.edgeAuraMat = new THREE.MeshBasicMaterial({
       color: 0xffd27a,
@@ -216,14 +298,15 @@ export class MingWeapon3D {
 
       const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.052, 10), this.brassMat);
       collar.position.y = 0.024;
-      const guard = new THREE.Mesh(new THREE.CylinderGeometry(0.054, 0.050, 0.014, 18), this.brassMat);
-      guard.scale.set(1.16, 1, 0.78);
-      const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.018, 0.19, 10), this.gripMat);
+      const guard = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.052, 0.015, 18), this.brassMat);
+      guard.scale.set(1.18, 1, 0.82);
+      const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.0185, 0.020, 0.19, 12), this.gripMat);
       grip.position.y = -0.10;
-      const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), this.brassMat);
+      const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.024, 10, 8), this.brassMat);
       pommel.position.y = -0.20;
       g.add(collar, guard, grip, pommel);
       g.userData.tipY = 1.06;
+      g.userData.pommelY = -0.21;
       this.models.xiuchundao = g;
       this.weaponPivot.add(g);
     }
@@ -251,13 +334,14 @@ export class MingWeapon3D {
       const wingR = wingL.clone();
       wingR.position.x = 0.084;
       wingR.rotation.z = -0.75;
-      const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.017, 0.19, 10), this.gripMat);
+      const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.0195, 0.19, 12), this.gripMat);
       grip.position.y = -0.10;
-      const pommel = new THREE.Mesh(new THREE.OctahedronGeometry(0.024, 0), this.brassMat);
+      const pommel = new THREE.Mesh(new THREE.OctahedronGeometry(0.025, 0), this.brassMat);
       pommel.position.y = -0.205;
       g.add(guardCore, wingL, wingR, grip, pommel);
       g.visible = false;
       g.userData.tipY = 1.12;
+      g.userData.pommelY = -0.215;
       this.models.jian = g;
       this.weaponPivot.add(g);
     }
@@ -282,13 +366,14 @@ export class MingWeapon3D {
       collar.position.y = 0.028;
       const guard = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.058, 0.014, 18), this.darkIronMat);
       guard.scale.set(1.28, 1, 0.84);
-      const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.018, 0.28, 10), this.gripMat);
+      const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.0205, 0.28, 12), this.gripMat);
       grip.position.y = -0.145;
-      const pommel = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.017, 0.032, 10), this.brassMat);
+      const pommel = new THREE.Mesh(new THREE.CylinderGeometry(0.023, 0.019, 0.034, 10), this.brassMat);
       pommel.position.y = -0.295;
       g.add(collar, guard, grip, pommel);
       g.visible = false;
       g.userData.tipY = 1.36;
+      g.userData.pommelY = -0.305;
       this.models.miaodao = g;
       this.weaponPivot.add(g);
     }
@@ -312,37 +397,49 @@ export class MingWeapon3D {
       const guard = new THREE.Mesh(new THREE.TorusGeometry(0.044, 0.009, 8, 16), this.brassMat);
       guard.rotation.x = Math.PI / 2;
       const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.01, 14), this.brassMat);
-      const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.018, 0.19, 10), this.gripMat);
+      const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.0185, 0.020, 0.19, 12), this.gripMat);
       grip.position.y = -0.10;
-      const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), this.brassMat);
+      const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.024, 10, 8), this.brassMat);
       pommel.position.y = -0.20;
       g.add(guard, plate, grip, pommel);
       g.visible = false;
       g.userData.tipY = 1.10;
+      g.userData.pommelY = -0.21;
       this.models.yanling_dao = g;
       this.weaponPivot.add(g);
     }
   }
 
   _buildTassel() {
+    // Sleek woven Chinese knot + slender multi-strand crimson silk cord tassel (no clunky solid cones!)
     this.tasselGroup = new THREE.Group();
-    this.tasselGroup.position.set(0, -0.205, 0);
+    this.tasselGroup.position.set(0, -0.21, 0);
     const tasselMat = new THREE.MeshStandardMaterial({
-      color: 0x8f1818,
-      roughness: 0.80,
-      metalness: 0.05,
+      color: 0x7e1417,
+      roughness: 0.86,
+      metalness: 0.04,
       side: THREE.DoubleSide,
     });
-    this.tasselSeg1 = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.12, 7), tasselMat);
-    this.tasselSeg1.position.y = -0.06;
-    this.tasselSeg1.rotation.x = Math.PI;
+    const knot = new THREE.Mesh(new THREE.SphereGeometry(0.011, 8, 8), this.brassMat);
+    knot.position.y = -0.008;
+    const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0045, 0.07, 6), tasselMat);
+    cord.position.y = -0.045;
+    this.tasselGroup.add(knot, cord);
+
     this.tasselPivot2 = new THREE.Group();
-    this.tasselPivot2.position.y = -0.11;
-    this.tasselSeg2 = new THREE.Mesh(new THREE.ConeGeometry(0.020, 0.14, 7), tasselMat);
-    this.tasselSeg2.position.y = -0.07;
-    this.tasselSeg2.rotation.x = Math.PI;
-    this.tasselPivot2.add(this.tasselSeg2);
-    this.tasselGroup.add(this.tasselSeg1, this.tasselPivot2);
+    this.tasselPivot2.position.y = -0.08;
+    const bead = new THREE.Mesh(new THREE.SphereGeometry(0.0085, 8, 8), this.brassMat);
+    this.tasselPivot2.add(bead);
+    // 5 fine silk fringe strands fanning softly downward
+    for (let i = 0; i < 5; i++) {
+      const ang = (i / 5) * Math.PI * 2;
+      const strand = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0018, 0.115, 5), tasselMat);
+      strand.position.set(Math.cos(ang) * 0.0045, -0.058, Math.sin(ang) * 0.0045);
+      strand.rotation.z = Math.cos(ang) * 0.08;
+      strand.rotation.x = -Math.sin(ang) * 0.08;
+      this.tasselPivot2.add(strand);
+    }
+    this.tasselGroup.add(this.tasselPivot2);
     this.weaponPivot.add(this.tasselGroup);
   }
 
@@ -438,6 +535,10 @@ export class MingWeapon3D {
     this.upgrade = upgrade;
     for (const [k, m] of Object.entries(this.models)) {
       m.visible = k === this.currentType;
+    }
+    const active = this.models[this.currentType];
+    if (this.tasselGroup && active?.userData?.pommelY != null) {
+      this.tasselGroup.position.y = active.userData.pommelY;
     }
 
     if (upgrade && upgrade.bladeColor) {

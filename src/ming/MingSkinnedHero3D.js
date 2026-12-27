@@ -297,6 +297,159 @@ export class MingHero3D {
     this.bladeKeyLight.position.set(0.0, 0.45, 0.12);
   }
 
+  _buildMingArmoredGauntlet(isRight = true) {
+    // True 3D Articulated Ming Dynasty Dark-Iron & Gilded Gauntlet Fist (大明玄铁护手握拳)
+    // Built COLINEAR with the real sculpted forearm sleeve (ZERO detached sideways cylinder!):
+    //   +X = exact sculpted forearm continuation toward knuckles
+    //   +Y = guard/thumb axis (ySign flips cleanly for Left hand with positive determinant)
+    //   +Z = dorsal back-of-hand side (-Z = inner palm)
+    const g = new THREE.Group();
+    const ySign = isRight ? 1 : -1;
+
+    // Weathered forged dark-iron texture matching the Ming General's 山文甲 armor & Boss foreground gauntlets!
+    const tc = document.createElement('canvas');
+    tc.width = 128;
+    tc.height = 128;
+    const tctx = tc.getContext('2d');
+    tctx.fillStyle = '#3b332d';
+    tctx.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 720; i++) {
+      const x = (i * 41) % 128;
+      const y = (i * 73) % 128;
+      tctx.fillStyle = i % 3 === 0 ? 'rgba(210,195,175,0.12)' : 'rgba(14,11,9,0.24)';
+      tctx.fillRect(x, y, 2 + (i % 3), 2 + ((i * 5) % 4));
+    }
+    const ironTex = new THREE.CanvasTexture(tc);
+    ironTex.colorSpace = THREE.SRGBColorSpace;
+    ironTex.wrapS = THREE.RepeatWrapping;
+    ironTex.wrapT = THREE.RepeatWrapping;
+
+    const ironMat = new THREE.MeshStandardMaterial({
+      map: ironTex,
+      bumpMap: ironTex,
+      bumpScale: 0.010,
+      color: 0xffffff,
+      roughness: 0.56,
+      metalness: 0.48,
+    });
+    const goldMat = new THREE.MeshStandardMaterial({
+      map: ironTex,
+      bumpMap: ironTex,
+      bumpScale: 0.006,
+      color: 0xb08d50,
+      roughness: 0.38,
+      metalness: 0.78,
+    });
+    const leatherMat = new THREE.MeshStandardMaterial({
+      color: 0x221916,
+      roughness: 0.88,
+      metalness: 0.06,
+    });
+
+    const addSeg = (p0, p1, r0, r1, mat) => {
+      const v0 = new THREE.Vector3(...p0);
+      const v1 = new THREE.Vector3(...p1);
+      const dir = v1.clone().sub(v0);
+      const len = dir.length();
+      const seg = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, len, 10), mat);
+      seg.position.copy(v0).addScaledVector(dir, 0.5);
+      seg.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+      seg.castShadow = true;
+      g.add(seg);
+      return seg;
+    };
+
+    // 1. Sleek colinear armored wrist-hinge vambrace sleeve (completely bridges sculpted forearm armor -> gauntlet with ZERO bare-skin seam!)
+    const wristJoin = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.054, 0.096, 14), ironMat);
+    wristJoin.rotation.z = -Math.PI / 2;
+    wristJoin.position.set(-0.064, 0.0, 0.005);
+    wristJoin.scale.set(1.0, 1.0, 0.90);
+    wristJoin.castShadow = true;
+    g.add(wristJoin);
+
+    // Articulated curved wrist-guard lames (2 antique-bronze-trimmed iron cuff rings hiding the wrist joint cleanly at all flex angles!)
+    const cuffRim = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.0042, 8, 18), goldMat);
+    cuffRim.rotation.y = Math.PI / 2;
+    cuffRim.position.set(-0.032, 0.0, 0.006);
+    cuffRim.scale.set(0.90, 1.0, 1.0);
+    const cuffRimRear = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.0040, 8, 18), goldMat);
+    cuffRimRear.rotation.y = Math.PI / 2;
+    cuffRimRear.position.set(-0.096, 0.0, 0.004);
+    cuffRimRear.scale.set(0.90, 1.0, 1.0);
+    g.add(cuffRim, cuffRimRear);
+
+    // 2. Sculpted overlapping Ming dorsal hand armor plates (手背叠层护手甲) covering back of hand (+Z)
+    const dorsalMain = new THREE.Mesh(new THREE.SphereGeometry(0.046, 14, 10), ironMat);
+    dorsalMain.scale.set(0.95, 1.06, 0.44);
+    dorsalMain.position.set(-0.012, 0.0, 0.024);
+    dorsalMain.castShadow = true;
+    g.add(dorsalMain);
+
+    // Subtle secondary articulated knuckle plate & gilded central spine ridge
+    const dorsalPlate2 = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.018, 0.088, 10), ironMat);
+    dorsalPlate2.scale.set(1.0, 1.0, 0.48);
+    dorsalPlate2.position.set(0.008, 0.0, 0.031);
+    const ridge = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.010, 0.009), goldMat);
+    ridge.position.set(-0.014, 0.0, 0.041);
+    g.add(dorsalPlate2, ridge);
+
+    // 3. Matte dark leather palm cushion tightly backing the cord-wrapped sword grip (zero gap!)
+    const palmCore = new THREE.Mesh(new THREE.SphereGeometry(0.036, 12, 10), leatherMat);
+    palmCore.scale.set(0.84, 1.20, 0.72);
+    palmCore.position.set(-0.020, 0.0, -0.003);
+    g.add(palmCore);
+
+    // 4. Four Individual Articulated Dark-Iron Armored Fingers physically wrapping 230° OVER & AROUND the crimson sword hilt!
+    const fingerYs = [0.033, 0.011, -0.011, -0.033];
+    const fingerScales = [1.0, 1.05, 1.0, 0.90];
+    fingerYs.forEach((fyRaw, idx) => {
+      const fy = fyRaw * ySign;
+      const fs = fingerScales[idx];
+      const rK = 0.0114 * fs;
+      const rM = 0.0104 * fs;
+      const rT = 0.0090 * fs;
+
+      const p0 = [0.010, fy, 0.030];          // knuckle join on dorsal armor plate
+      const p1 = [0.031 * fs, fy, 0.012];     // proximal armored phalanx curving forward
+      const p2 = [0.027 * fs, fy, -0.016];    // middle armored phalanx clamping squarely across front of hilt!
+      const p3 = [0.002, fy, -0.028];         // distal tip tucked firmly into inner palm!
+
+      const kn = new THREE.Mesh(new THREE.SphereGeometry(rK * 1.05, 8, 8), idx === 0 ? goldMat : ironMat);
+      kn.position.set(...p0);
+      g.add(kn);
+
+      addSeg(p0, p1, rK, rM, ironMat);
+      const j1 = new THREE.Mesh(new THREE.SphereGeometry(rM * 1.04, 8, 8), ironMat);
+      j1.position.set(...p1);
+      g.add(j1);
+
+      addSeg(p1, p2, rM, rM * 0.96, ironMat);
+      const j2 = new THREE.Mesh(new THREE.SphereGeometry(rM * 0.98, 8, 8), ironMat);
+      j2.position.set(...p2);
+      g.add(j2);
+
+      addSeg(p2, p3, rM * 0.94, rT, leatherMat);
+      const tip = new THREE.Mesh(new THREE.SphereGeometry(rT, 8, 8), leatherMat);
+      tip.position.set(...p3);
+      g.add(tip);
+    });
+
+    // 5. Opposable Armored Thumb wrapping across upper hilt RIGHT BEHIND the brass guard and locking over the fingers!
+    const t0 = [-0.026, 0.030 * ySign, -0.004];
+    const t1 = [-0.004, 0.044 * ySign, -0.027];
+    const t2 = [0.023, 0.026 * ySign, -0.027];
+    addSeg(t0, t1, 0.0135, 0.0118, ironMat);
+    const tj1 = new THREE.Mesh(new THREE.SphereGeometry(0.0120, 8, 8), goldMat);
+    tj1.position.set(...t1);
+    g.add(tj1);
+    addSeg(t1, t2, 0.0116, 0.0098, ironMat);
+    const tTip = new THREE.Mesh(new THREE.SphereGeometry(0.0098, 8, 8), ironMat);
+    tTip.position.set(...t2);
+    g.add(tTip);
+
+    return g;
+  }
+
   async _loadModel() {
     const t0 = performance.now();
     const loader = new GLTFLoader();
@@ -336,25 +489,54 @@ export class MingHero3D {
 
     // Resolve sanitized GLTFLoader bone names (Three.js strips '.' -> DEF-handR, DEF-spine003, DEF-footL, etc.)
     this.bHandR = this._findBone('DEF-hand.R');
+    this.bHandL = this._findBone('DEF-hand.L');
     this.bSpine3 = this._findBone('DEF-spine.003');
     this.bUpperArmR = this._findBone('DEF-upper_arm.R');
     this.bForeArmR = this._findBone('DEF-forearm.R');
     this.bUpperArmL = this._findBone('DEF-upper_arm.L');
+    this.bForeArmL = this._findBone('DEF-forearm.L');
     this.bFootL = this._findBone('DEF-foot.L');
     this.bFootR = this._findBone('DEF-foot.R');
 
-    // Mount our independent True-3D Forged Ming Weapon with red-wrapped hilt seated dead-center inside DEF-hand.R palm!
+    // Mount our independent True-3D Forged Ming Weapon + Articulated Ming Armored Gauntlet Fist
+    // COLINEAR with the exact measured sculpted right forearm sleeve:
+    //   fore_dir_R = (0, +0.780, +0.626), fist_center_R = (-0.0037, +0.0440, +0.1817)
+    // Right-handed basis (det=+1):
+    //   +X_w (knuckles / cutting edge) = exact sculpted forearm continuation (0, +0.780, +0.626)
+    //   +Y_w (thumb / guard axis)      = (0, -0.626, +0.780)
+    //   +Z_w (dorsal back-of-hand)     = (+1, 0, 0)
     this.weaponMount = new THREE.Group();
-    this.weaponMount.position.set(0.0, 0.082, 0.022);
-    this.weaponMount.rotation.set(Math.PI * 0.50, 0.0, 0.0);
-    // Offset weapon +0.09m along blade axis so palm grips the wrapped handle cleanly behind the brass guard!
-    this.weapon3D.root.position.set(0.0, 0.092, 0.0);
+    this.weaponMount.position.set(-0.0037, 0.044, 0.1817);
+    const fxR = new THREE.Vector3(0, 0.780, 0.626).normalize();
+    const fyR = new THREE.Vector3(0, -0.626, 0.780).normalize();
+    const fzR = new THREE.Vector3(1, 0, 0);
+    const mountBasis = new THREE.Matrix4().makeBasis(fxR, fyR, fzR);
+    this.weaponMount.quaternion.setFromRotationMatrix(mountBasis);
+
+    // Subtle 14° forward martial saber tilt right inside the clenched armored fist (brass guard flush against index knuckle & thumb!)
+    this.weapon3D.root.position.set(0.004, 0.056, 0.0);
+    this.weapon3D.root.rotation.set(0.0, 0.0, -0.24);
     this.weaponMount.add(this.weapon3D.root);
+    this.weaponMount.add(this._buildMingArmoredGauntlet(true));
     this.weaponMount.add(this.bladeKeyLight);
     if (this.bHandR) {
       this.bHandR.add(this.weaponMount);
     } else {
       this.pivot.add(this.weaponMount);
+    }
+
+    // Matching Left Articulated Ming Dark-Iron Armored Gauntlet Fist COLINEAR with exact left forearm sleeve!
+    //   fore_dir_L = (0, +0.766, +0.643), fist_center_L = (+0.0119, +0.0391, +0.1894)
+    if (this.bHandL) {
+      this.leftGauntletMount = new THREE.Group();
+      this.leftGauntletMount.position.set(0.0119, 0.0391, 0.1894);
+      const fxL = new THREE.Vector3(0, 0.766, 0.643).normalize();
+      const fzL = new THREE.Vector3(-1, 0, 0);
+      const fyL = new THREE.Vector3().crossVectors(fzL, fxL).normalize();
+      const leftBasis = new THREE.Matrix4().makeBasis(fxL, fyL, fzL);
+      this.leftGauntletMount.quaternion.setFromRotationMatrix(leftBasis);
+      this.leftGauntletMount.add(this._buildMingArmoredGauntlet(false));
+      this.bHandL.add(this.leftGauntletMount);
     }
 
     // Mount tapered 3D flowing crimson war-cape directly onto DEF-spine.003 with natural downward gravity drape!
@@ -628,21 +810,21 @@ export class MingHero3D {
     // Advance 60fps skeletal interpolation!
     this.mixer.update(dts);
 
-    // 3. Procedural upper-arm iron-guard brace during Parry (raises 3D blade crisply up across chest to deflect Boss!)
+    // 3. Anatomically solved Ming diagonal chest-guard Parry stance (elbows bent naturally, blade raised across upper chest!)
     if (state.action === 'parry' || this.parryBrace > 0.05) {
       const w = state.action === 'parry' ? 1.0 : this.parryBrace;
       if (this.bUpperArmR) {
-        this._tmpEuler.set(-1.18 * w, 0.25 * w, -0.52 * w);
+        this._tmpEuler.set(1.38 * w, -0.35 * w, -0.78 * w);
         this._tmpQuat.setFromEuler(this._tmpEuler);
         this.bUpperArmR.quaternion.multiply(this._tmpQuat);
       }
       if (this.bForeArmR) {
-        this._tmpEuler.set(-0.92 * w, 0.18 * w, 0.35 * w);
+        this._tmpEuler.set(0.75 * w, 0.35 * w, 0.72 * w);
         this._tmpQuat.setFromEuler(this._tmpEuler);
         this.bForeArmR.quaternion.multiply(this._tmpQuat);
       }
       if (this.bUpperArmL) {
-        this._tmpEuler.set(-0.68 * w, -0.35 * w, -0.42 * w);
+        this._tmpEuler.set(0.55 * w, 0.25 * w, 0.42 * w);
         this._tmpQuat.setFromEuler(this._tmpEuler);
         this.bUpperArmL.quaternion.multiply(this._tmpQuat);
       }
